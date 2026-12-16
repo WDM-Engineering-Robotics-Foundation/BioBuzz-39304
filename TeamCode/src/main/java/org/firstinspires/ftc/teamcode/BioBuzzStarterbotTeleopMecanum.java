@@ -31,6 +31,8 @@ import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.PIDFCoefficients;
+import com.qualcomm.robotcore.hardware.Servo;
+import com.qualcomm.robotcore.hardware.configuration.ServoFlavor;
 
 /*
  * This file includes a teleop (driver-controlled) file for the goBILDA® StarterBot with Mecanum
@@ -61,7 +63,7 @@ public class BioBuzzStarterbotTeleopMecanum extends OpMode {
     private CRServo leftIntakeServo = null;
     private CRServo rightIntakeServo = null;
     private CRServo windmillServo = null;
-
+    private Servo gateServo = null;
 
     /*
      * These two variables are used to control the velocity of the launcher motor.
@@ -73,9 +75,13 @@ public class BioBuzzStarterbotTeleopMecanum extends OpMode {
      * in the launch() function to only run the windmill servo when the motor is spinning fast
      * enough to make a successful throw.
      */
-    public final int LAUNCHER_TARGET_VELOCITY = 1375; //2678 RPM - started with 1250, added 10%
-    public final int LAUNCHER_MIN_VELOCITY = 1320; //2571 RPM  - started with 1200, added 10%
+    public final int LAUNCHER_TARGET_VELOCITY_HIGH = 1200; //2678 RPM - started with 1250, added 10%
+    public final int LAUNCHER_TARGET_VELOCITY_LOW = 1150; //2678 RPM - started with 1250, added 10%
+    public final int LAUNCHER_MIN_VELOCITY_HIGH = 1150; //2571 RPM  - started with 1200, added 10%
+    public final int LAUNCHER_MIN_VELOCITY_LOW = 1100; //2571 RPM  - started with 1200, added 10%
 
+    public final int GATE_OPEN = 1;
+    public final int GATE_CLOSED = 0;
 
     /*
      * These four variables store the power we need to apply to the motors. In other cases, we may
@@ -110,6 +116,7 @@ public class BioBuzzStarterbotTeleopMecanum extends OpMode {
         windmillServo = hardwareMap.get(CRServo.class, "windmillServo");
         leftIntakeServo = hardwareMap.get(CRServo.class, "left_intake_servo");
         rightIntakeServo = hardwareMap.get(CRServo.class, "right_intake_servo");
+        gateServo = hardwareMap.get(Servo.class, "gateServo");
 
         /*
          * To drive forward, most robots need the motor on one side to be reversed,
@@ -118,7 +125,7 @@ public class BioBuzzStarterbotTeleopMecanum extends OpMode {
          * Note: The settings here assume direct drive on left and right wheels. Gear
          * Reduction or 90 Deg drives may require direction flips
          */
-        leftFrontDrive.setDirection(DcMotor.Direction.REVERSE);
+        leftFrontDrive.setDirection(DcMotor.Direction.FORWARD);
         rightFrontDrive.setDirection(DcMotor.Direction.REVERSE);
         leftBackDrive.setDirection(DcMotor.Direction.FORWARD);
         rightBackDrive.setDirection(DcMotor.Direction.FORWARD);
@@ -152,6 +159,8 @@ public class BioBuzzStarterbotTeleopMecanum extends OpMode {
         leftIntakeServo.setPower(0);
         rightIntakeServo.setPower(0);
         windmillServo.setPower(0);
+        gateServo.setPosition(GATE_CLOSED);
+
 
         /*
          * Much like our drivetrain motors, we set the right intake servo to reverse so that both
@@ -222,6 +231,7 @@ public class BioBuzzStarterbotTeleopMecanum extends OpMode {
          */
 
         intake.setPower(intakePower);
+
         leftIntakeServo.setPower(intakePower);
         rightIntakeServo.setPower(intakePower);
 
@@ -275,7 +285,9 @@ public class BioBuzzStarterbotTeleopMecanum extends OpMode {
          * Otherwise, we start spinning the launcher down.
          */
         if (gamepad1.right_bumper) {
-            launcher.setVelocity(LAUNCHER_TARGET_VELOCITY);
+            launcher.setVelocity(LAUNCHER_TARGET_VELOCITY_HIGH);
+        } else if (gamepad1.left_bumper) {
+            launcher.setVelocity(LAUNCHER_TARGET_VELOCITY_LOW);
         } else {
             launcher.setVelocity(0);
         }
@@ -287,11 +299,17 @@ public class BioBuzzStarterbotTeleopMecanum extends OpMode {
          * add some power to the intake power. This can sometimes help dislodge stuck elements from
          * inside the hopper.
          */
-        if (gamepad1.right_bumper && launcher.getVelocity() > LAUNCHER_MIN_VELOCITY) {
+        if (gamepad1.right_bumper && launcher.getVelocity() > LAUNCHER_MIN_VELOCITY_HIGH) {
             windmillServo.setPower(1);
+            gateServo.setPosition(GATE_OPEN);
+            intakePower += 0.5;
+        } else if (gamepad1.left_bumper && launcher.getVelocity() > LAUNCHER_MIN_VELOCITY_LOW) {
+            windmillServo.setPower(1);
+            gateServo.setPosition(GATE_OPEN);
             intakePower += 0.5;
         } else {
             windmillServo.setPower(0);
+            gateServo.setPosition(GATE_CLOSED);
         }
     }
 }
